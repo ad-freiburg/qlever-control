@@ -87,13 +87,13 @@ def sample(**overrides):
     return replace(BASE_SAMPLE, **overrides)
 
 
-def operation(end_ms, duration_ms, op_type="query"):
-    """A finished operation. Only these three fields reach the buckets."""
+def operation(end_ms, duration_ms, op_type="query", status="ok"):
+    """A finished operation. Only these four fields reach the buckets."""
     return CompletedQuery(
         start_ms=end_ms - duration_ms,
         end_ms=end_ms,
         duration_ms=duration_ms,
-        status="ok",
+        status=status,
         start_line_offset=None,
         op_type=op_type,
     )
@@ -668,6 +668,15 @@ def test_window_operation_means_are_kept_per_type():
     update_values = window.series["update_mean_ms"].values
     assert query_values == pytest.approx((600.0, 1000.0))
     assert update_values[0] == pytest.approx(200.0)
+
+
+def test_window_rejected_operation_is_left_out_of_the_mean():
+    operations = [
+        operation(1500, 800),
+        operation(1800, 0, status="rejected"),
+    ]
+    window = build_window(SAMPLED, 1000, 5000, 4, operations=operations)
+    assert window.series["query_mean_ms"].values[0] == pytest.approx(800.0)
 
 
 def test_window_bucket_with_none_of_a_type_is_a_gap():

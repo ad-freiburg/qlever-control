@@ -33,6 +33,7 @@ class MetricsCounts:
     failed: int | None
     timeout: int | None
     cancelled: int | None
+    rejected: int | None
     unknown: int | None
     am: int | None
     gm: int | None

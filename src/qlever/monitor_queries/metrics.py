@@ -9,7 +9,7 @@ import statistics
 from collections.abc import Collection, Iterable
 from typing import NamedTuple
 
-from qlever.monitor_queries.log_reader import CompletedQuery
+from qlever.monitor_queries.log_reader import REJECTED_STATUS, CompletedQuery
 
 
 class MetricsSnapshot(NamedTuple):
@@ -17,11 +17,13 @@ class MetricsSnapshot(NamedTuple):
 
     Every finished query has exactly one status, so the status counts
     always add up to seen:
-        seen == ok + failed + timeout + cancelled + unknown
+        seen == ok + failed + timeout + cancelled + rejected + unknown
     slow is counted separately, since a query can be both ok and slow.
     am and gm are the arithmetic and geometric mean run times, p50 and
     p95 the median and 95th-percentile run times, all in milliseconds,
-    or None when there are no queries to measure.
+    or None when there are no queries to measure. A rejected query
+    never ran, so it counts towards seen and rejected only, and not
+    towards slow or the run times.
     """
 
     seen: int
@@ -29,6 +31,7 @@ class MetricsSnapshot(NamedTuple):
     failed: int
     timeout: int
     cancelled: int
+    rejected: int
     unknown: int
     slow: int
     am: int | None
@@ -64,8 +67,8 @@ def build_snapshot(
     """Build one MetricsSnapshot from already-counted query results.
 
     counts holds the per-status totals, slow is how many queries ran
-    longer than the slow threshold, and durations_ms is every query's
-    run time (its length is the total seen).
+    longer than the slow threshold, and durations_ms is the run time of
+    every query that was not rejected.
     """
     p50, p95 = percentiles(durations_ms)
     am = None if not durations_ms else int(statistics.mean(durations_ms))
@@ -75,11 +78,12 @@ def build_snapshot(
     if durations_ms:
         gm = int(statistics.geometric_mean(max(ms, 1) for ms in durations_ms))
     return MetricsSnapshot(
-        seen=len(durations_ms),
+        seen=sum(counts.values()),
         ok=counts["ok"],
         failed=counts["failed"],
         timeout=counts["timeout"],
         cancelled=counts["cancelled"],
+        rejected=counts["rejected"],
         unknown=counts["unknown"],
         slow=slow,
         am=am,
@@ -94,11 +98,20 @@ def metrics_for_queries(
     slow_threshold_ms: int,
 ) -> MetricsSnapshot:
     """Compute the metrics snapshot for a set of completed queries."""
-    counts = {"ok": 0, "failed": 0, "timeout": 0, "cancelled": 0, "unknown": 0}
+    counts = {
+        "ok": 0,
+        "failed": 0,
+        "timeout": 0,
+        "cancelled": 0,
+        "rejected": 0,
+        "unknown": 0,
+    }
     slow = 0
     durations = []
     for entry in completed:
         counts[entry.status] += 1
+        if entry.status == REJECTED_STATUS:
+            continue
         if entry.duration_ms >= slow_threshold_ms:
             slow += 1
         durations.append(entry.duration_ms)

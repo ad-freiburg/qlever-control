@@ -50,6 +50,7 @@ def test_empty_history_returns_empty_snapshot():
         failed=0,
         timeout=0,
         cancelled=0,
+        rejected=0,
         unknown=0,
         slow=0,
         am=None,
@@ -61,7 +62,8 @@ def test_empty_history_returns_empty_snapshot():
 
 def test_status_counts_split_correctly():
     history = CompletedQueries()
-    for status in ("ok", "failed", "timeout", "cancelled", "unknown"):
+    statuses = ("ok", "failed", "timeout", "cancelled", "rejected", "unknown")
+    for status in statuses:
         history.add(make_completed(NOW_MS - MIN_MS, status=status))
     [snap] = history.metrics_for_windows(
         now_ms=NOW_MS,
@@ -69,12 +71,47 @@ def test_status_counts_split_correctly():
         slow_threshold_ms=10_000,
         data_start_ms=NOW_MS - WINDOW_5M,
     )
-    assert snap.seen == 5
+    assert snap.seen == 6
     assert snap.ok == 1
     assert snap.failed == 1
     assert snap.timeout == 1
     assert snap.cancelled == 1
+    assert snap.rejected == 1
     assert snap.unknown == 1
+
+
+def test_rejected_queries_are_left_out_of_slow_and_the_run_times():
+    history = CompletedQueries()
+    history.add(make_completed(NOW_MS - MIN_MS, duration_ms=400))
+    for duration_ms in (0, 20_000):
+        history.add(
+            make_completed(
+                NOW_MS - MIN_MS, status="rejected", duration_ms=duration_ms
+            )
+        )
+    [snap] = history.metrics_for_windows(
+        now_ms=NOW_MS,
+        windows_ms=[WINDOW_5M],
+        slow_threshold_ms=10_000,
+        data_start_ms=NOW_MS - WINDOW_5M,
+    )
+    assert snap.seen == 3
+    assert snap.rejected == 2
+    assert snap.slow == 0
+    assert (snap.am, snap.p50, snap.p95) == (400, 400, 400)
+
+
+def test_only_rejected_queries_give_no_run_times():
+    history = CompletedQueries()
+    history.add(make_completed(NOW_MS - MIN_MS, status="rejected"))
+    [snap] = history.metrics_for_windows(
+        now_ms=NOW_MS,
+        windows_ms=[WINDOW_5M],
+        slow_threshold_ms=10_000,
+        data_start_ms=NOW_MS - WINDOW_5M,
+    )
+    assert snap.seen == 1
+    assert (snap.am, snap.gm, snap.p50, snap.p95) == (None, None, None, None)
 
 
 def test_window_excludes_old_entries():

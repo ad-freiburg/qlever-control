@@ -34,7 +34,7 @@ START_NO_TYPE = (
 )
 END = b'{"ts-ms":1716000000050,"event":"end","qid":"q-8a4f","status":"ok"}'
 
-VALID_STATUSES = ["ok", "failed", "cancelled", "timeout"]
+VALID_STATUSES = ["ok", "failed", "cancelled", "timeout", "rejected"]
 
 
 def start_event(ts_ms, qid, op_type=None):

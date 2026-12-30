@@ -13,6 +13,7 @@ METRIC_COLORS = {
     "failed": "$error",
     "timeout": "$error",
     "cancelled": "$warning",
+    "rejected": "$primary",
     "unknown": "$warning",
     "slow": "$warning",
 }
@@ -25,6 +26,7 @@ COLUMNS = [
     ("failed", "count"),
     ("timeout", "count"),
     ("cancelled", "count"),
+    ("rejected", "count"),
     ("am", "ms"),
     ("gm", "ms"),
     ("p50", "ms"),

@@ -13,7 +13,7 @@ from math import ceil
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-from qlever.monitor_queries.log_reader import CompletedQuery
+from qlever.monitor_queries.log_reader import REJECTED_STATUS, CompletedQuery
 from qlever.monitor_queries.models import (
     ResourceEvent,
     ResourceSeries,
@@ -400,6 +400,9 @@ def window_for_samples(
         index for index in range(buckets) if bucket_ts[index] is not None
     ]
     for operation in operations:
+        # A rejected operation never ran, so it has no run time to plot.
+        if operation.status == REJECTED_STATUS:
+            continue
         column = OPERATION_COLUMNS.get(operation.op_type)
         if column is not None and start_ms <= operation.end_ms <= end_ms:
             index = bucket_index(

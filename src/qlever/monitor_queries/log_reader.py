@@ -17,7 +17,11 @@ STATUS_KEY = b'"status":"'
 QUERY_KEY = b'"query":"'
 
 # Statuses the server writes; anything else maps to UNKNOWN_STATUS.
-STATUS_SET = frozenset({"ok", "failed", "cancelled", "timeout"})
+STATUS_SET = frozenset({"ok", "failed", "cancelled", "timeout", "rejected"})
+
+# The status of a query the server turned away without running it (its
+# client had used up its time budget, or no thread became free in time).
+REJECTED_STATUS = "rejected"
 
 UNKNOWN_STATUS = "unknown"
 

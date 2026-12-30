@@ -19,6 +19,7 @@ FILTER_STATUSES = (
     "failed",
     "timeout",
     "cancelled",
+    "rejected",
     "orphaned",
 )
 
